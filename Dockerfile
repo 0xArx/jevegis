@@ -3,8 +3,14 @@ FROM node:22-alpine AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
+FROM base AS runtime-base
+# Use the image's existing Node binary. No package manager runs in either service.
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* && \
+    rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
+
 # Optional, local-only HTTP fixtures. Never copied into the web runtime.
-FROM base AS fixture
+FROM runtime-base AS fixture
 COPY tests/upstreams.mjs .
 USER 1000:1000
 CMD ["node","upstreams.mjs"]
@@ -25,7 +31,7 @@ RUN export TYPESAFE_API_KEY="$(node -p 'crypto.randomUUID()')" \
     SUPABASE_SERVICE_ROLE_KEY="$(node -p 'crypto.randomUUID()')" && \
     JEVEGIS_STANDALONE=1 npm run build
 
-FROM base AS runtime
+FROM runtime-base AS runtime
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
