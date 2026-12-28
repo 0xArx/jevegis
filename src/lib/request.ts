@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { evaluate, EngineInputError, type EvaluateInput, type Message, type Target } from "./engine";
+import { evaluate, EngineInputError, type EvaluateInput, type EvaluateResult, type Message, type Target } from "./engine";
+import { observeEvaluation } from "./metrics";
 import { MAX_TEXT_LENGTH } from "./limits";
 
 type Parsed = { input: EvaluateInput } | { error: NextResponse };
@@ -73,9 +74,11 @@ export async function parseEvaluateRequest(request: Request, product: "security"
   };
 }
 
-export async function runEvaluate(input: EvaluateInput) {
+export async function runEvaluate(input: EvaluateInput): Promise<{ result: EvaluateResult } | { error: NextResponse }> {
   try {
-    return { result: await evaluate(input) };
+    const result = await evaluate(input);
+    observeEvaluation(result);
+    return { result };
   } catch (err) {
     if (err instanceof EngineInputError) {
       return { error: NextResponse.json({ error: err.message }, { status: 400 }) };
@@ -87,7 +90,7 @@ export async function runEvaluate(input: EvaluateInput) {
     if (status === 429) {
       return { error: NextResponse.json({ error: "Your TypeSafe account is rate limited. Retry shortly." }, { status: 429 }) };
     }
-    console.error(err);
+    console.error(JSON.stringify({ event: "judgment_failed", status: typeof status === "number" ? status : null }));
     return { error: NextResponse.json({ error: "Upstream judgment failed. Safe to retry." }, { status: 502 }) };
   }
 }

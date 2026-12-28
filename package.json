@@ -11,6 +11,7 @@
     "sdk:publish": "git subtree split --prefix sdk -b sdk-public && git push https://github.com/0xArx/jevegis-sdk.git sdk-public:main --force && git branch -D sdk-public"
   },
   "dependencies": {
+    "@prometheus-io/client": "^0.16.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.116.0",
     "@typesafe-ai/sdk": "^0.6.0",
