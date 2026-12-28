@@ -1,0 +1,32 @@
+# Default install is a local sandbox. Supply an existing Secret in this namespace.
+environment: dev
+existingSecret: jevegis-runtime
+image:
+  repository: jevegis
+  tag: local
+  digest: ""
+  pullPolicy: IfNotPresent
+fixtureImage: jevegis-fixture:local
+replicas: 1
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {cpu: 500m, memory: 384Mi}
+autoscaling:
+  enabled: false
+  min: 1
+  max: 3
+  targetCPU: 65
+  scaleDownSeconds: 300
+pdb:
+  enabled: false
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  tlsSecret: ""
+network:
+  ingressNamespaces: []
+  # Non-dev pods can only reach approved HTTPS destinations and cluster DNS.
+  httpsCidrs: []
+# Optional internal PostgREST gateway. Protect this value like the image itself.
+supabaseServerUrl: ""

@@ -1,0 +1,80 @@
+{{- if eq .Values.environment "dev" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-fixture
+spec:
+  selector:
+    {{- include "jevegis.labels" . | nindent 4 }}
+    app.kubernetes.io/component: fixture
+  ports:
+    - {name: fixture, port: 9401, targetPort: fixture}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-fixture
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- include "jevegis.labels" . | nindent 6 }}
+      app.kubernetes.io/component: fixture
+  template:
+    metadata:
+      {{- if .Values.localBuild }}
+      annotations:
+        jevegis.dev/build: {{ .Values.localBuild | quote }}
+      {{- end }}
+      labels:
+        {{- include "jevegis.labels" . | nindent 8 }}
+        app.kubernetes.io/component: fixture
+    spec:
+      {{- include "jevegis.pod" . | nindent 6 }}
+      containers:
+        - name: fixture
+          image: {{ .Values.fixtureImage | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "jevegis.restricted" . | nindent 12 }}
+          env:
+            {{- range $key := list "SUPABASE_SERVICE_ROLE_KEY" "TYPESAFE_API_KEY" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.existingSecret }}
+                  key: {{ $key }}
+            {{- end }}
+          ports:
+            - {name: fixture, containerPort: 9401}
+          readinessProbe:
+            httpGet: {path: /health, port: fixture}
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health, port: fixture}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 25m, memory: 48Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-fixture
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "jevegis.labels" . | nindent 6 }}
+      app.kubernetes.io/component: fixture
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "jevegis.labels" . | nindent 14 }}
+              app.kubernetes.io/component: web
+      ports:
+        - {port: 9401, protocol: TCP}
+  egress: []
+{{- end }}

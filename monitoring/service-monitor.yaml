@@ -1,0 +1,22 @@
+# Optional Prometheus Operator resource. Adjust namespace, release and selectors.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: jevegis
+  namespace: jevegis-prod
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jevegis
+      app.kubernetes.io/instance: jevegis
+      app.kubernetes.io/component: web
+  endpoints:
+    - port: http
+      path: /api/metrics
+      interval: 30s
+      scrapeTimeout: 5s
+      authorization:
+        type: Bearer
+        credentials:
+          name: jevegis-scrape
+          key: token

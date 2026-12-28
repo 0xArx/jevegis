@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { observeRoute } from "@/lib/metrics";
 import { authenticate, logScan } from "@/lib/apiAuth";
 import { parseEvaluateRequest, runEvaluate } from "@/lib/request";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+export const POST = observeRoute("v1/scan", async (request) => {
   const auth = await authenticate(request);
   if ("error" in auth) return auth.error;
   const parsed = await parseEvaluateRequest(request, "security");
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
   if ("error" in out) return out.error;
   await logScan(auth.key.id, "security", out.result);
   return NextResponse.json(out.result);
-}
+});
 
 export function OPTIONS() {
   return new Response(null, { status: 204 });
