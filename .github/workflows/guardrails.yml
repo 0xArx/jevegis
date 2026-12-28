@@ -31,6 +31,8 @@ jobs:
           npm run lint
           npx --no-install next typegen
           npx --no-install tsc --noEmit
+      - name: Exercise schema and database privileges
+        run: bash scripts/test-database.sh
       - name: Build and exercise the real API against disposable upstreams
         run: make test
       - name: Stop Compose
