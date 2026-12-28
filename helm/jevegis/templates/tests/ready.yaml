@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Release.Name }}-smoke
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 45
+  {{- include "jevegis.pod" . | nindent 2 }}
+  containers:
+    - name: smoke
+      image: {{ include "jevegis.image" . | quote }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      securityContext:
+        {{- include "jevegis.restricted" . | nindent 8 }}
+      command: ["node", "-e"]
+      args:
+        - |
+          fetch('http://{{ .Release.Name }}/api/ready', { signal: AbortSignal.timeout(5000) })
+            .then(async r => {
+              if (!r.ok || (await r.json()).status !== "ready") process.exit(1)
+              console.log("Service DNS, HTTP routing and database readiness passed")
+            })
+      resources:
+        requests: {cpu: 25m, memory: 32Mi}
+        limits: {cpu: 250m, memory: 128Mi}

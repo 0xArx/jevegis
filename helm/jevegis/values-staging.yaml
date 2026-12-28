@@ -1,0 +1,6 @@
+environment: staging
+existingSecret: jevegis-staging
+replicas: 2
+pdb: {enabled: true}
+network:
+  ingressNamespaces: [ingress-internal, monitoring]

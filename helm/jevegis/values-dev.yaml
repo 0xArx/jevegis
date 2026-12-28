@@ -1,0 +1,7 @@
+environment: dev
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {cpu: 400m, memory: 320Mi}
+autoscaling:
+  max: 2
+  scaleDownSeconds: 60

@@ -1,0 +1,12 @@
+environment: prod
+existingSecret: jevegis-prod
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: "1", memory: 768Mi}
+autoscaling:
+  enabled: true
+  min: 2
+  max: 6
+pdb: {enabled: true}
+network:
+  ingressNamespaces: [ingress-internal, monitoring]

@@ -10,7 +10,7 @@ const validated = new Set();
 const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!secret) throw new Error("Missing fixture credential");
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
   const { pathname: path, searchParams: query } = url;
   const send = (status, value, headers = {}) => {
@@ -66,3 +66,5 @@ createServer(async (request, response) => {
     return send(400);
   }
 }).listen(9401, "0.0.0.0");
+
+process.on("SIGTERM", () => server.close());

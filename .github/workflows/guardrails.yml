@@ -1,0 +1,72 @@
+name: Guardrails runtime
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Lint and type-check
+        run: |
+          npm ci --ignore-scripts
+          npm run lint
+          npx --no-install next typegen
+          npx --no-install tsc --noEmit
+      - name: Build and exercise the real API against disposable upstreams
+        run: make test
+      - name: Stop Compose
+        if: always()
+        run: test ! -f .env.fixture || make down
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.22.2
+      - name: Validate development, staging and production manifests
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 -o kc.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          echo '9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  kc.tar.gz' | sha256sum -c -
+          tar -xzf kc.tar.gz kubeconform
+          cd "$GITHUB_WORKSPACE"
+          PATH="$RUNNER_TEMP:$PATH" make validate
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: jevegis
+          node_image: kindest/node:v1.34.11
+          kubectl_version: v1.34.11
+      - name: Exercise Kind install, update, rollback and replacement
+        run: |
+          make deploy-local
+          make smoke-test
+          helm upgrade jevegis helm/jevegis -n jevegis --reuse-values --set resources.requests.cpu=60m --wait
+          kubectl rollout status -n jevegis deployment/jevegis --timeout=90s
+          make rollback REVISION=1
+          kubectl delete pods -n jevegis -l app.kubernetes.io/component=web
+          kubectl rollout status -n jevegis deployment/jevegis --timeout=90s
+          make smoke-test
+      - name: Scan final image for fixable high or critical issues
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: jevegis:local
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

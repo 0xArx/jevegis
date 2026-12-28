@@ -1,8 +1,7 @@
 // Never read a developer's .env.local or reuse a real service credential.
 import { randomBytes } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { readFileSync } from "node:fs";
 
 const names = ["TYPESAFE_API_KEY", "SUPABASE_SERVICE_ROLE_KEY", "KEY_ENCRYPTION_SECRET", "METRICS_TOKEN"];
 try {
