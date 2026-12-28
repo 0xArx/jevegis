@@ -1,0 +1,40 @@
+# Disposable test service endpoints only. All client calls stay on this network.
+services:
+  web:
+    build: .
+    image: jevegis:local
+    networks: [frontend, default]
+    ports:
+      - "127.0.0.1:4950:3000"
+    env_file: .env.fixture
+    environment:
+      SUPABASE_SERVER_URL: http://fixture:9401
+      TYPESAFE_BASE_URL: http://fixture:9401
+      TYPESAFE_LOG_LEVEL: "off"
+    depends_on:
+      fixture:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  fixture:
+    build:
+      context: .
+      target: fixture
+    image: jevegis-fixture:local
+    env_file: .env.fixture
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9401/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+networks:
+  frontend: {}
+  default:
+    internal: true

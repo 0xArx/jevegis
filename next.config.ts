@@ -12,6 +12,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  ...(process.env.JEVEGIS_STANDALONE === "1" && {
+    output: "standalone" as const,
+    experimental: { cpus: 2 },
+  }),
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {
