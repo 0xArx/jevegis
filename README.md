@@ -23,9 +23,43 @@ typed-judgment model: calibrated probabilities, no generated text, sub-second ca
 - **Auth**: Supabase magic link (`/login`, `/auth/callback`, `/auth/finish`), session refresh in `src/proxy.ts`.
 - **Pages**: `/` landing, `/docs`, `/get-started`, `/dashboard`, `/terms`, `/privacy`.
 
+## Self-hosting and offline API tests
+
+Use Node.js 22 or 24, Docker Compose v2 and Make. After the initial build, local
+tests exercise the real route handlers with disposable in-memory HTTP fixtures.
+They issue a key, check a block and an allow decision, verify the free-tier
+limit and inspect protected Prometheus metrics. No paid inference is involved.
+
+```bash
+make test
+make down
+# With Kind, kubectl, Helm 3 and kubeconform installed
+make validate
+make cluster-up
+make deploy-local
+make smoke-test
+make cluster-down
+```
+
+```mermaid
+flowchart LR
+  Caller[Application] -->|Bearer key| Edge[Internal TLS ingress]
+  Edge --> Svc[ClusterIP]
+  Svc --> API[Next.js replicas]
+  HPA[CPU autoscaler] -. scales .-> API
+  API -->|Keys, quotas and scores| DB[(Supabase Postgres via REST)]
+  API -->|Linked key and evaluation input| TS[TypeSafe]
+  Monitor[Prometheus] -->|Authorized scrape per pod| API
+```
+
+The [deployment guide](docs/deployment.md) covers environment-specific builds,
+network restrictions, secret management and AKS. See [operations and tests](docs/operations.md)
+for rollback, autoscaling and verification boundaries. The original npm and
+Vercel deployment remain available.
+
 ## Supabase
 
-Tables: `api_keys`, `scans`, `demo_hits`. Apply `supabase/schema.sql` to a fresh project; keys go in `.env.local` (see `.env.example`).
+Tables: `api_keys`, `scans`, `demo_hits`. Apply `supabase/schema.sql` followed by `supabase/service-only.sql` to a fresh, dedicated Supabase project before enabling clients. Put development credentials in `.env.local` (see `.env.example`).
 
 ## Evals
 
@@ -37,7 +71,7 @@ Tables: `api_keys`, `scans`, `demo_hits`. Apply `supabase/schema.sql` to a fresh
 node node_modules/next/dist/bin/next dev --port 4950
 ```
 
-Copy `.env.example` to `.env.local`. Env: `TYPESAFE_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
+Copy `.env.example` to `.env.local`. Env: `TYPESAFE_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `KEY_ENCRYPTION_SECRET`,
 optional `NEXT_PUBLIC_SITE_URL`.
 
 ## Positioning
